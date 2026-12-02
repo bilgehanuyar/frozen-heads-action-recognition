@@ -1,0 +1,17 @@
+# credentials — never commit
+kaggle.json
+kaggle*.json
+.env
+# data, features, checkpoints
+*.avi
+*.mp4
+*.zip
+*.rar
+*.pt
+*.pth
+*.npy
+*.npz
+data/
+features/
+.ipynb_checkpoints/
+__pycache__/

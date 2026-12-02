@@ -1,0 +1,12 @@
+torch>=2.2
+torchvision>=0.17
+torch-geometric>=2.5
+transformers>=4.56   # DINOv3 / SigLIP 2 (Study B)
+pytorchvideo         # X3D-S
+decord
+av
+numpy
+pandas
+scikit-learn
+matplotlib
+kaggle
