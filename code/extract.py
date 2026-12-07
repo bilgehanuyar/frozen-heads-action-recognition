@@ -20,26 +20,28 @@ def sample_indices(n, t=T):
     return [min(n - 1, int((i + 0.5) * n / t)) for i in range(t)]
 
 
-def read_frames(path, t=T):
+def read_frames(path, t=T, reverse=False):
     with av.open(path, metadata_errors="ignore") as c:
         s = c.streams.video[0]
         s.thread_type = "AUTO"
         frames = [f.to_ndarray(format="rgb24") for f in c.decode(s)]
     if not frames:
         raise RuntimeError(f"no frames: {path}")
+    if reverse:  # play the video backwards BEFORE sampling/encoding
+        frames = frames[::-1]
     idx = sample_indices(len(frames), t)
     return np.stack([frames[i] for i in idx]), len(frames)
 
 
 class VideoSet(Dataset):
-    def __init__(self, paths, size):
-        self.paths, self.size = paths, size
+    def __init__(self, paths, size, reverse=False):
+        self.paths, self.size, self.reverse = paths, size, reverse
 
     def __len__(self):
         return len(self.paths)
 
     def __getitem__(self, i):
-        x, n = read_frames(self.paths[i])
+        x, n = read_frames(self.paths[i], reverse=self.reverse)
         x = torch.from_numpy(x).permute(0, 3, 1, 2).float() / 255.0  # T,C,H,W
         h, w = x.shape[-2:]
         s = self.size / min(h, w)
@@ -111,24 +113,29 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--shard", type=int, default=2000)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--role", default="", help="only videos with this manifest role (e.g. test)")
+    ap.add_argument("--reverse_video", action="store_true", help="decode the video backwards before encoding")
+    ap.add_argument("--suffix", default="", help="appended to the encoder name in output files")
     a = ap.parse_args()
     torch.backends.cudnn.benchmark = False
     dev = "cuda"
-    paths = sorted({json.loads(l)["path"] for f in sorted(glob.glob(a.manifests)) for l in open(f)})
+    paths = sorted({r["path"] for f in sorted(glob.glob(a.manifests)) for r in map(json.loads, open(f))
+                    if not a.role or r["role"] == a.role})
+    name = a.encoder + a.suffix
     if a.limit:
         paths = paths[:a.limit]
     od = os.path.join(a.out, a.dataset)
     os.makedirs(od, exist_ok=True)
     fwd, mean, std, size, video = build(a.encoder, dev)
     nsh = (len(paths) + a.shard - 1) // a.shard
-    print(f"{a.dataset} {a.encoder}: {len(paths)} videos, {nsh} shards", flush=True)
+    print(f"{a.dataset} {name}: {len(paths)} videos, {nsh} shards", flush=True)
     t0 = time.time()
     for s in range(nsh):
-        fo = os.path.join(od, f"{a.encoder}.shard{s:03d}.npz")
+        fo = os.path.join(od, f"{name}.shard{s:03d}.npz")
         if os.path.exists(fo):
             continue
         part = paths[s * a.shard:(s + 1) * a.shard]
-        dl = DataLoader(VideoSet(part, size), batch_size=a.bs, num_workers=a.workers, shuffle=False)
+        dl = DataLoader(VideoSet(part, size, a.reverse_video), batch_size=a.bs, num_workers=a.workers, shuffle=False)
         feats, nfr = [None] * len(part), [0] * len(part)
         for x, n, i in dl:
             x = x.to(dev, non_blocking=True)
@@ -147,12 +154,12 @@ def main():
         print(f"shard {s+1}/{nsh} done  {time.time()-t0:.0f}s", flush=True)
     X, N, P = [], [], []
     for s in range(nsh):
-        z = np.load(os.path.join(od, f"{a.encoder}.shard{s:03d}.npz"))
+        z = np.load(os.path.join(od, f"{name}.shard{s:03d}.npz"))
         X.append(z["x"]); N.append(z["n"]); P += z["paths"].tolist()
-    np.save(os.path.join(od, f"{a.encoder}.npy"), np.concatenate(X))
+    np.save(os.path.join(od, f"{name}.npy"), np.concatenate(X))
     json.dump({"paths": P, "n_frames": np.concatenate(N).tolist(), "T": T, "encoder": a.encoder,
-               "frame_rule": "centre of T equal segments over all decoded frames"},
-              open(os.path.join(od, f"{a.encoder}.index.json"), "w"))
+               "frame_rule": "centre of T equal segments over all decoded frames", "reverse_video": a.reverse_video},
+              open(os.path.join(od, f"{name}.index.json"), "w"))
     print("DONE", np.concatenate(X).shape, f"{time.time()-t0:.0f}s", flush=True)
 
 

@@ -206,6 +206,17 @@ def run(a, dataset, split, encoder, head, seed, parts, out):
         p = predict(Xp, build_adj(Xp, head, key(pte)))
         preds[mode] = p.numpy().astype(np.int16)
         res[f"test_acc_{mode}"] = round(100 * (p == yte).float().mean().item(), 2)
+    if getattr(a, "extra_test", ""):  # e.g. features extracted from backwards-played test videos
+        idx = json.load(open(os.path.join(a.root, "features", dataset, f"{encoder}{a.extra_test}.index.json")))
+        Xe_all = np.load(os.path.join(a.root, "features", dataset, f"{encoder}{a.extra_test}.npy"), mmap_mode="r")
+        pos = {p: i for i, p in enumerate(idx["paths"])}
+        Xe = torch.from_numpy(np.asarray(Xe_all[np.array([pos[p] for p in pte])], dtype=np.float32))
+        tag = a.extra_test.strip("_")
+        for mode in ("clean", "reversed"):  # reversed here = reversed video AND reversed feature order (= forward order)
+            Xp = perturb(Xe, mode, seed)
+            p = predict(Xp, build_adj(Xp, head, key(pte)))
+            preds[f"{tag}_{mode}"] = p.numpy().astype(np.int16)
+            res[f"test_acc_{tag}_{mode}"] = round(100 * (p == yte).float().mean().item(), 2)
     res["test_macro_f1"] = round(100 * f1_score(yte.numpy(), preds["clean"], average="macro"), 2)
     row = dict(dataset=dataset, split=split, encoder=encoder, head=head, seed=seed, T=int(T), D=int(D),
                n_train=len(ytr), n_val=len(parts["val"][1]), n_test=len(yte), epochs=EPOCHS, batch=BATCH,
@@ -230,6 +241,7 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--epochs", type=int, default=EPOCHS)
+    ap.add_argument("--extra_test", default="", help="feature-file suffix of an additional test set, e.g. _revvideo")
     a = ap.parse_args()
     if a.threads:
         torch.set_num_threads(a.threads)
