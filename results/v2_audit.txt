@@ -1,0 +1,54 @@
+ucf101_split1.jsonl: OK
+ucf101_split2.jsonl: OK
+ucf101_split3.jsonl: OK
+== 1. eksik / fazla kosular
+beklenen 672 eksik 0 []
+== 2. NaN / imkansiz degerler
+test_acc_clean NaN 0 min 31.6 max 94.05
+test_acc_shuffled NaN 0 min 28.25 max 94.07
+test_acc_reversed NaN 0 min 20.52 max 94.02
+val_acc NaN 0 min 42.35 max 95.77
+transformer_nope/meanpool: clean==shuffled==reversed olmali -> 0 ihlal
+== 3. test boyutu tutarliligi (dataset,split -> n_test tek deger)
+1 (1 olmali)
+                n_train  n_val  n_test
+dataset split                         
+hmdb51  split1     2938    632    1530
+        split2     2952    618    1530
+        split3     2975    595    1530
+ssv2t   split1    33932   5986    5696
+ucf101  split1     7930   1607    3783
+        split2     8002   1584    3734
+        split3     8063   1561    3696
+== 4. best_epoch: son 3 epoch (>=28) orani -> yuksekse 30 epoch yetmiyor olabilir
+dataset           hmdb51  ssv2t  ucf101
+head                                   
+bilstm              0.47   1.00    0.78
+meanpool            0.28   0.92    0.53
+randomk_gcn_k3      0.22   0.17    0.39
+simtopk_gcn_k3      0.17   0.17    0.42
+tcn                 0.31   0.83    0.47
+temporal_gcn        0.28   0.08    0.36
+transformer_nope    0.47   0.33    0.67
+transformer_pe      0.47   0.92    0.58
+== 5. cihaz / commit dagilimi
+device
+cpu    672
+Name: count, dtype: int64
+code_commit
+42b00cb    672
+Name: count, dtype: int64
+== 6. ozellik dosyalari: NaN/Inf, sekil, video sayisi
+ucf101  effnet_b3      (13320, 16, 1536) nonfinite=0 kare<16 olan video=0 min_kare=29
+ucf101  dinov3_vits16  (13320, 16, 384) nonfinite=0 kare<16 olan video=0 min_kare=29
+ucf101  siglip2_b16    (13320, 16, 768) nonfinite=0 kare<16 olan video=0 min_kare=29
+ucf101  vjepa2_vitl    (13320, 8, 1024) nonfinite=0 kare<16 olan video=0 min_kare=29
+hmdb51  effnet_b3      (6371, 16, 1536) nonfinite=0 kare<16 olan video=0 min_kare=18
+hmdb51  dinov3_vits16  (6371, 16, 384) nonfinite=0 kare<16 olan video=0 min_kare=18
+hmdb51  siglip2_b16    (6371, 16, 768) nonfinite=0 kare<16 olan video=0 min_kare=18
+hmdb51  vjepa2_vitl    (6371, 8, 1024) nonfinite=0 kare<16 olan video=0 min_kare=18
+ssv2t   effnet_b3      (45614, 16, 1536) nonfinite=0 kare<16 olan video=171 min_kare=6
+ssv2t   dinov3_vits16  (45614, 16, 384) nonfinite=0 kare<16 olan video=171 min_kare=6
+ssv2t   siglip2_b16    (45614, 16, 768) nonfinite=0 kare<16 olan video=171 min_kare=6
+ssv2t   vjepa2_vitl    (45614, 8, 1024) nonfinite=0 kare<16 olan video=171 min_kare=6
+== 7. manifest SHA

@@ -1,84 +1,125 @@
-# When Do Temporal and Graph-Based Heads Help?
+# When Does Temporal Order Help? Frozen Visual Encoders and Temporal Heads
 
-Code accompanying the manuscript **"When Do Temporal and Graph-Based Heads Help? A Multi-Backbone Analysis of Video Action Recognition with Frozen Visual Representations"** (B. Uyar, Ege University; submitted to *The Visual Computer*).
+Code, data splits and results for a controlled study of temporal classification heads on frozen visual encoders
+(B. Uyar, Ege University; manuscript in preparation). Everything in `code/`, `manifests/`, `results/` and `runs/`
+belongs to the final experiment **v2**. Older material is kept in `preliminary/` (see below).
 
-The study has two parts:
+## Design
 
-- **Study A** is a broad architectural comparison of CNN–LSTM/BiLSTM pipelines, 3D CNNs, frame-feature Transformers, Swin3D-T and several graph-based heads (Temporal, Adaptive, Attention-pool GCN, GAT, Similarity Top-k GCN).
-- **Study B** is a controlled analysis. Three frozen image encoders (EfficientNet-B3, DINOv3 ViT-S/16, SigLIP 2 ViT-B/16) are paired with six matched heads (mean-pool, Temporal GCN, Similarity GCN, Random-k GCN, Transformer, BiLSTM) and evaluated over 3 seeds on 2 datasets, for 108 runs in total.
+| Item | Setting |
+|---|---|
+| Datasets | UCF101 (official splits 1–3), HMDB51 (official splits 1–3), Something-Something V2 temporal/static subset |
+| SSv2 subset | 17 temporal + 17 static classes of Sevilla-Lara et al., WACV 2021 (arXiv:1907.08340, appendix), matched **by class name**: the appendix indices do not follow the SSv2 `labels.json` ids. The class listed in both groups ("Lifting up one end of something, then letting it drop down") is excluded. Official train list → train/val, official (labelled) validation list → test. |
+| Validation | 15% of each official training list, seed 0. UCF101: whole groups (`_gXX_`) held out; HMDB51: whole source videos held out; SSv2: video level. No train/val/test overlap (checked). |
+| Frames | 16 frames at the centres of 16 equal temporal segments; identical frames for every encoder. |
+| Encoders (frozen) | EfficientNet-B3 (torchvision, ImageNet), DINOv3 ViT-S/16 (CLS), SigLIP 2 ViT-B/16 (image embedding), V-JEPA 2 ViT-L (spatial mean per time step; tubelet 2 → 8 time steps) |
+| Heads | mean-pool + linear; BiLSTM; Transformer with / without positional encoding; 1-D temporal convolution (TCN); temporal-chain GCN; similarity top-k GCN; random-k GCN (control) |
+| Training | Adam (lr 1e-3: mean-pool, TCN, GCNs; 1e-4: BiLSTM, Transformers), batch 32, 60 epochs, validation-best checkpoint |
+| Runs | UCF101/HMDB51: 3 splits × 3 seeds; SSv2: 3 seeds → 672 runs |
+| Order tests | test set evaluated with clean, shuffled and reversed frame order |
+| Statistics | paired differences per run; 95% bootstrap CI over test videos (2,000 resamples); Wilcoxon signed-rank with Holm correction where 9 paired runs exist |
+
+All 672 runs were trained on CPU nodes of TRUBA (TÜBİTAK ULAKBİM) with code commit `42b00cb`; device and commit are
+stored in every result row. Features were extracted once on V100 GPUs.
+
+## Results (v2)
+
+**UCF101 (101 classes, official splits 1-3 x 3 seeds)** — test accuracy %, mean ± SD over 9 runs
+
+| Head | EfficientNet-B3 | DINOv3 ViT-S/16 | SigLIP 2 ViT-B/16 | V-JEPA 2 ViT-L |
+|---|---|---|---|---|
+| Mean-pool | 80.50 ± 0.28 | 86.14 ± 0.46 | 92.58 ± 0.47 | 89.89 ± 0.50 |
+| Transf. (no PE) | 79.85 ± 0.88 | 86.49 ± 0.45 | 93.34 ± 0.35 | 92.49 ± 0.70 |
+| Transf. (PE) | 80.01 ± 0.58 | 86.48 ± 0.58 | 93.48 ± 0.44 | 92.42 ± 0.69 |
+| BiLSTM | 78.76 ± 0.47 | 84.41 ± 0.58 | 92.23 ± 0.51 | 90.47 ± 0.60 |
+| TCN | 76.42 ± 0.73 | 82.76 ± 0.60 | 90.91 ± 0.67 | 86.66 ± 0.44 |
+| Temporal GCN | 78.33 ± 1.22 | 83.63 ± 0.95 | 91.81 ± 0.32 | 89.02 ± 0.47 |
+| Sim. top-k GCN | 78.20 ± 0.87 | 83.79 ± 0.90 | 91.51 ± 0.44 | 88.81 ± 0.96 |
+| Random-k GCN | 77.87 ± 1.43 | 84.00 ± 0.87 | 91.26 ± 0.60 | 88.32 ± 1.40 |
+
+**HMDB51 (51 classes, official splits 1-3 x 3 seeds)** — test accuracy %, mean ± SD over 9 runs
+
+| Head | EfficientNet-B3 | DINOv3 ViT-S/16 | SigLIP 2 ViT-B/16 | V-JEPA 2 ViT-L |
+|---|---|---|---|---|
+| Mean-pool | 45.98 ± 1.53 | 54.33 ± 1.88 | 65.82 ± 1.84 | 59.59 ± 0.96 |
+| Transf. (no PE) | 44.90 ± 1.53 | 53.65 ± 2.07 | 65.79 ± 1.45 | 63.98 ± 1.27 |
+| Transf. (PE) | 45.00 ± 1.21 | 53.95 ± 2.45 | 65.77 ± 1.50 | 64.71 ± 1.01 |
+| BiLSTM | 44.91 ± 1.59 | 51.68 ± 1.50 | 65.76 ± 1.69 | 59.36 ± 1.48 |
+| TCN | 43.54 ± 1.73 | 51.37 ± 2.36 | 63.99 ± 2.33 | 56.08 ± 1.51 |
+| Temporal GCN | 43.70 ± 1.55 | 51.42 ± 2.24 | 63.51 ± 2.00 | 57.85 ± 1.31 |
+| Sim. top-k GCN | 43.80 ± 1.28 | 51.39 ± 2.27 | 63.91 ± 2.04 | 58.46 ± 1.29 |
+| Random-k GCN | 44.31 ± 1.17 | 51.80 ± 2.07 | 63.11 ± 2.03 | 58.10 ± 1.77 |
+
+**SSv2 temporal/static subset (34 classes, official train/validation, 3 seeds)** — test accuracy %, mean ± SD over 3 runs
+
+| Head | EfficientNet-B3 | DINOv3 ViT-S/16 | SigLIP 2 ViT-B/16 | V-JEPA 2 ViT-L |
+|---|---|---|---|---|
+| Mean-pool | 32.53 ± 0.45 | 38.51 ± 0.40 | 43.41 ± 0.27 | 70.56 ± 0.55 |
+| Transf. (no PE) | 39.20 ± 0.28 | 51.13 ± 0.13 | 57.27 ± 0.56 | 80.38 ± 0.53 |
+| Transf. (PE) | 48.31 ± 0.65 | 61.55 ± 0.60 | 66.09 ± 0.52 | 80.98 ± 0.57 |
+| BiLSTM | 43.22 ± 0.89 | 54.56 ± 1.15 | 59.66 ± 0.59 | 76.37 ± 0.43 |
+| TCN | 40.21 ± 0.73 | 49.80 ± 0.69 | 56.86 ± 0.69 | 77.14 ± 0.48 |
+| Temporal GCN | 33.29 ± 0.75 | 41.76 ± 0.66 | 46.78 ± 0.39 | 74.44 ± 0.69 |
+| Sim. top-k GCN | 32.77 ± 1.03 | 40.94 ± 0.61 | 45.41 ± 0.99 | 69.73 ± 1.06 |
+| Random-k GCN | 32.00 ± 0.66 | 39.95 ± 0.83 | 44.62 ± 0.70 | 70.15 ± 0.14 |
+
+**SSv2 subset by class group** — accuracy % on temporal classes / static classes; last column: temporal classes with reversed frame order
+
+| Encoder | Head | Temporal | Static | Temporal, reversed |
+|---|---|---|---|---|
+| EfficientNet-B3 | Mean-pool | 26.89 | 40.08 | 26.89 |
+| EfficientNet-B3 | Transf. (no PE) | 34.60 | 45.36 | 34.60 |
+| EfficientNet-B3 | Transf. (PE) | 49.40 | 46.85 | 12.84 |
+| DINOv3 ViT-S/16 | Mean-pool | 31.26 | 48.22 | 31.26 |
+| DINOv3 ViT-S/16 | Transf. (no PE) | 47.15 | 56.47 | 47.15 |
+| DINOv3 ViT-S/16 | Transf. (PE) | 63.16 | 59.40 | 16.30 |
+| SigLIP 2 ViT-B/16 | Mean-pool | 34.11 | 55.86 | 34.11 |
+| SigLIP 2 ViT-B/16 | Transf. (no PE) | 52.23 | 64.01 | 52.23 |
+| SigLIP 2 ViT-B/16 | Transf. (PE) | 65.82 | 66.46 | 13.25 |
+| V-JEPA 2 ViT-L | Mean-pool | 69.64 | 71.80 | 69.64 |
+| V-JEPA 2 ViT-L | Transf. (no PE) | 81.11 | 79.40 | 81.11 |
+| V-JEPA 2 ViT-L | Transf. (PE) | 82.03 | 79.59 | 82.09 |
+
+Paired comparisons with confidence intervals: `results/v2_paired_stats.csv`.
 
 ## Repository layout
 
 ```
-study_a/
-  ucf101/   recurrent/  cnn3d/  graph/  transformer/
-  hmdb51/   recurrent/  cnn3d/  graph/  transformer/
-study_b/
-  study_b_frozen_encoders_six_heads.ipynb
-results/
-  study_b_runs.csv       # one row per Study B run (108 rows)
-  study_b_summary.csv    # mean / std per dataset x encoder x head
+code/                 extraction, manifests, training, aggregation, statistics, audit (+ SLURM scripts as run)
+manifests/            exact split membership for every video (paths relative to the extracted dataset root),
+                      class lists, SSv2 temporal/static groups, SHA256SUMS
+results/              v2_runs.csv (one row per run), v2_summary.csv, v2_paired_stats.csv, v2_audit.txt
+results/sensitivity/  v1: identical protocol with 30 epochs (v2 − v1: mean +0.06, largest 1.05 accuracy points)
+runs/v2/              per-run JSON (metrics, training curve) and NPZ (test labels and predictions: clean/shuffled/reversed)
+env/                  pip freeze and conda package list of the environment used
+preliminary/          earlier notebooks on custom class-balanced subsets (not used for the reported results)
 ```
 
-All notebooks were run on Google Colab (T4 GPU). Cell outputs have been cleared.
+## Reproducing
 
-## Data and splits
+1. Create the environment (Python 3.11; `env/pip_freeze.txt`, `env/conda_list.txt`; PyAV 12.3 with FFmpeg 6 from conda-forge).
+2. Download the data:
+   UCF101 and its official split lists, HMDB51 (`hmdb51_org`) and `test_train_splits`, Something-Something V2 (Qualcomm; research licence).
+   DINOv3 is a gated model on Hugging Face (accept its licence and provide a token).
+3. Build manifests: `python code/manifests.py --dataset ucf101|hmdb51|ssv2t ...` (see the script). The files in
+   `manifests/` record the exact membership used here; paths are relative to the extracted dataset root.
+4. Extract features: `python code/extract.py --dataset <ds> --manifests "<manifest glob>" --encoder <enc> --out <features dir>`.
+5. Train heads: `python code/train.py --exp v2 --dataset <ds> --encoders <enc> --epochs 60 --device cpu`.
+6. Summaries and statistics: `code/aggregate.py`, `code/stats.py`, `code/audit.py`.
 
-| Dataset | Source used | Classes | Videos / class | Train / Val / Test |
-|---|---|---|---|---|
-| UCF101 subset | UCF101 (official `UCF101.rar`; HF mirror `MichiganNLP/ucf-101` used for Study B) | 40 | 90 | 2,400 / 600 / 600 (60/15/15 per class) |
-| HMDB51 | Kaggle `easonlll/hmdb51` (JPEG frame folders) | 51 | 100 | 3,570 / 765 / 765 (70/15/15 per class) |
+The scripts are the exact versions that produced the results; default paths point to the TRUBA project directory
+and must be changed (`--root`, `P=` in the SLURM files).
 
-- The partitions are **custom and class-balanced**. They are not the official benchmark splits.
-- The video selection and split are generated in each notebook from the seed (42, 2026, 3047). The class lists appear in the notebooks.
-- The Study B notebook reproduces the Study A selection and split code exactly.
-- No video data is included in this repository.
-- HMDB51 download requires your own `kaggle.json`. **Never commit it.**
+## Notes and limitations
 
-## Study B usage
+- SSv2 has a single official split; variability is reported over seeds and test-video bootstrap.
+- V-JEPA 2 was pre-trained (without labels) on data that include the SSv2 training videos and Kinetics; the SSv2 test set used here is the official validation set.
+- For V-JEPA 2, shuffling or reversing the 8 time-step features tests only order use by the head, not order information inside the encoder.
+- 171 of 45,614 SSv2 videos have fewer than 16 frames; sampled frames repeat for these.
+- An undirected chain graph is invariant to frame reversal by construction, so the reversal test is uninformative for the GCN heads.
 
-1. Open `study_b/study_b_frozen_encoders_six_heads.ipynb` in Colab.
-2. Add an `HF_TOKEN` secret. DINOv3 is a gated model on Hugging Face, so you also need to accept its licence first.
-3. Set `BACKBONES` (`effnet_b3`, `dinov3_vits16`, `siglip2_b16`) and `DATASETS` (`ucf101`, `hmdb51k`) in the configuration cell.
-4. Run all cells.
+## Preliminary work
 
-How the notebook runs:
-
-- Frame features are cached once to Google Drive, and the heads are then trained on the cached features.
-- Runs are resumable: finished runs are skipped.
-
-## Study B results (test accuracy %, mean ± SD over 3 seeds)
-
-**UCF101 (40 classes)**
-
-| Encoder | Mean-pool | Temporal GCN | Similarity GCN | Random-k GCN | Transformer | BiLSTM |
-|---|---|---|---|---|---|---|
-| EfficientNet-B3 | 96.39 ± 0.77 | 95.39 ± 0.98 | 95.22 ± 1.02 | 96.00 ± 1.32 | 96.61 ± 0.70 | 96.39 ± 0.59 |
-| DINOv3 ViT-S/16 | 97.67 ± 0.17 | 97.22 ± 0.63 | 97.39 ± 0.38 | 96.28 ± 0.42 | 97.22 ± 0.63 | 96.67 ± 0.67 |
-| SigLIP 2 ViT-B/16 | 98.83 ± 0.34 | 98.22 ± 0.35 | 98.61 ± 0.26 | 98.28 ± 1.18 | 98.89 ± 0.10 | 98.89 ± 0.35 |
-
-**HMDB51 (51 classes)**
-
-| Encoder | Mean-pool | Temporal GCN | Similarity GCN | Random-k GCN | Transformer | BiLSTM |
-|---|---|---|---|---|---|---|
-| EfficientNet-B3 | 68.06 ± 1.40 | 64.97 ± 0.82 | 65.32 ± 0.60 | 65.05 ± 0.87 | 66.58 ± 1.71 | 66.93 ± 0.13 |
-| DINOv3 ViT-S/16 | 72.42 ± 1.81 | 71.72 ± 1.84 | 71.98 ± 0.42 | 71.07 ± 0.79 | 72.68 ± 1.71 | 73.33 ± 0.23 |
-| SigLIP 2 ViT-B/16 | 79.30 ± 1.37 | 77.82 ± 1.33 | 77.47 ± 2.50 | 76.60 ± 1.07 | 79.96 ± 1.78 | 77.47 ± 1.51 |
-
-Main finding: neither GCN head outperforms mean-pooling in any of the six encoder–dataset conditions. The choice of encoder dominates performance.
-
-## Study A notes
-
-- Frame sampling and optimisation settings differ between model families. See Section 4.3 of the manuscript.
-- **Checkpoint selection differs between notebooks:**
-  - All HMDB51 notebooks restore the validation-best checkpoint. So do the UCF101 recurrent, 3D CNN, Transformer and Swin3D-T notebooks.
-  - The single-run UCF101 graph notebooks evaluate the final-epoch model.
-- Known issue (pending re-run): for **UCF101 EfficientNet-B3 + Temporal GCN** and **EfficientNet-B3 + Attention-pool GCN**, the recorded test output matches the ResNet18 run exactly. It is most likely a stale cell output. Both runs will be repeated.
-
-## Requirements
-
-See `requirements.txt`. The notebooks install their own dependencies with `pip` in the first cell.
-
-## Citation
-
-The manuscript is under review; a citation will be added after publication.
+`preliminary/` contains the notebooks of the earlier study (2D CNN–LSTM, 3D CNNs, Transformers, Swin3D-T and graph
+heads on custom class-balanced UCF101/HMDB51 subsets, and the first DINOv3/SigLIP 2 comparison). Those runs used a
+different protocol and are not part of the reported results; see `preliminary/README_preliminary.md`.

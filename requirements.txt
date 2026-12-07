@@ -1,12 +1,10 @@
-torch>=2.2
-torchvision>=0.17
-torch-geometric>=2.5
-transformers>=4.56   # DINOv3 / SigLIP 2 (Study B)
-pytorchvideo         # X3D-S
-decord
-av
-numpy
-pandas
-scikit-learn
-matplotlib
-kaggle
+# Environment used for the reported results (see env/ for the full lists)
+torch==2.6.0
+torchvision==0.21.0
+transformers==4.57.1
+huggingface_hub==0.36.2
+numpy==2.4.6
+pandas==3.1.2
+scipy==1.17.1
+scikit-learn==1.9.1
+# PyAV 12.3.0 with FFmpeg 6.1.2 was installed from conda-forge: conda install -c conda-forge av=12.3 ffmpeg=6
